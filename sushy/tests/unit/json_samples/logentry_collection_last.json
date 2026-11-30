@@ -1,0 +1,23 @@
+{
+    "@odata.type": "#LogEntryCollection.LogEntryCollection",
+    "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries",
+    "Name": "Log Entry Collection",
+    "Members": [
+        {
+            "@odata.type": "#LogEntry.v1_21_0.LogEntry",
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries/359",
+            "Id": "359",
+            "Name": "Log Entry 359",
+            "Created": "2026-11-28T08:30:00+00:00",
+            "EntryType": "Oem",
+            "Message": "The system inlet temperature is greater than the upper warning threshold.",
+            "MessageId": "IDRAC.2.19.TMP0120",
+            "OemRecordFormat": "Dell",
+            "Severity": "Warning"
+        },
+        {
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries/358"
+        }
+    ],
+    "Members@odata.count": 4
+}

@@ -1,0 +1,18 @@
+{
+    "@odata.type": "#LogEntry.v1_21_0.LogEntry",
+    "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Sel/Entries/5",
+    "Id": "5",
+    "Name": "Log Entry 5",
+    "Description": "Log Entry 5",
+    "Created": "2026-10-22T15:18:23+00:00",
+    "EntryCode": "State Asserted",
+    "EntryType": "SEL",
+    "GeneratorId": "0x0020",
+    "Message": "The system board Pfault fail-safe voltage is outside of range.",
+    "MessageArgs": [],
+    "MessageArgs@odata.count": 0,
+    "MessageId": "03010000",
+    "SensorNumber": 116,
+    "SensorType": "Voltage",
+    "Severity": "Critical"
+}

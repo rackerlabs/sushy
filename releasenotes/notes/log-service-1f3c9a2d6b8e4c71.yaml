@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    Adds read support for Redfish ``LogService`` and ``LogEntry`` resources
+    through the new ``log_services`` property on ``Manager`` and ``System``.
+    ``LogEntryCollection.get_entries()`` follows ``Members@odata.nextLink``
+    across pages, accepts an optional OData ``$filter`` expression and a
+    ``limit``, and builds entries from the inline page data without a request
+    per entry. ``get_entries_page()`` reads a single page with explicit
+    ``$skip``, ``$top`` and ``$filter`` values.
