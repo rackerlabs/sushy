@@ -1,0 +1,15 @@
+---
+features:
+  - |
+    Dell's iDRAC card service supports exporting and importing the public
+    outbound HTTPS ``ClientTrustCertificate``. A missing certificate is
+    distinguished from other export failures using Dell message ``LC069``.
+    ``support_assist_collect`` accepts ``verify_certificate=False`` to
+    explicitly disable HTTPS destination certificate verification.
+upgrade:
+  - |
+    HTTPS SupportAssist collections explicitly enable certificate verification
+    with ``IgnoreCertWarning=Off``. Existing HTTPS destinations with untrusted
+    certificates will fail until the destination's CA is provisioned in
+    iDRAC's outbound trust configuration or the caller explicitly opts out
+    with ``verify_certificate=False``.
