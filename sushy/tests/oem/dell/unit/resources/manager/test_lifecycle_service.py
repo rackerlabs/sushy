@@ -178,7 +178,8 @@ class DellLCServiceTestCase(BaseTestCase):
             data={'DataSelectorArrayIn': ['HWData', 'DebugLogs'],
                   'Filter': 'Yes', 'ShareType': 'HTTPS',
                   'IPAddress': '192.0.2.1', 'ShareName': 'diagnostics',
-                  'Transmit': 'No', 'UserName': 'user', 'Password': 'secret',
+                  'Transmit': 'No', 'IgnoreCertWarning': 'Off',
+                  'UserName': 'user', 'Password': 'secret',
                   'PortNumber': 8443})
 
     def test_support_assist_collect_missing_location(self):
@@ -188,6 +189,86 @@ class DellLCServiceTestCase(BaseTestCase):
         exc = self.assertRaises(exceptions.MissingHeaderError, self._collect)
         self.assertIn('Location', str(exc))
         self.assertIn('may have been started', str(exc))
+
+    def test_support_assist_collect_verification_advertised(self):
+        response = self.conn.post.return_value
+        response.headers = {
+            'Location': '/redfish/v1/TaskService/TaskMonitors/JID_123'}
+        response.json.return_value = {}
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action['IgnoreCertWarning@Redfish.AllowableValues'] = ['Off', 'On']
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        self._collect()
+        self.assertEqual('Off', self.conn.post.call_args.kwargs['data'][
+            'IgnoreCertWarning'])
+
+    def test_support_assist_collect_verification_unsupported(self):
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        for allowed_values in (['On'], []):
+            with self.subTest(allowed_values=allowed_values):
+                action['IgnoreCertWarning@Redfish.AllowableValues'] = (
+                    allowed_values)
+                self.lifecycle_service._parse_attributes(
+                    self.lifecycle_service.json)
+                self.assertRaises(exceptions.InvalidParameterValueError,
+                                  self._collect)
+        self.conn.post.assert_not_called()
+
+    def test_support_assist_collect_verification_disabled(self):
+        response = self.conn.post.return_value
+        response.headers = {
+            'Location': '/redfish/v1/TaskService/TaskMonitors/JID_123'}
+        response.json.return_value = {}
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action['IgnoreCertWarning@Redfish.AllowableValues'] = ['On']
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        self._collect(verify_certificate=False)
+        self.assertEqual('On', self.conn.post.call_args.kwargs['data'][
+            'IgnoreCertWarning'])
+
+    def test_support_assist_collect_verification_disabled_unsupported(self):
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action['IgnoreCertWarning@Redfish.AllowableValues'] = ['Off']
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        self.assertRaises(exceptions.InvalidParameterValueError,
+                          self._collect, verify_certificate=False)
+        self.conn.post.assert_not_called()
+
+    def test_support_assist_collect_verification_without_metadata(self):
+        response = self.conn.post.return_value
+        response.headers = {
+            'Location': '/redfish/v1/TaskService/TaskMonitors/JID_123'}
+        response.json.return_value = {}
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action.pop('IgnoreCertWarning@Redfish.AllowableValues', None)
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        self._collect(verify_certificate=False)
+        self.assertEqual('On', self.conn.post.call_args.kwargs['data'][
+            'IgnoreCertWarning'])
+        self.assertEqual(1, self.conn.post.call_count)
+
+    def test_support_assist_collect_verification_rejected_by_firmware(self):
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action.pop('IgnoreCertWarning@Redfish.AllowableValues', None)
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        response = mock.Mock(status_code=400)
+        response.json.return_value = {'error': {
+            'code': 'Base.1.12.ActionParameterUnknown',
+            'message': 'IgnoreCertWarning is not supported.',
+        }}
+        error = exceptions.BadRequestError('POST', '/collection', response)
+        self.conn.post.side_effect = error
+        raised = self.assertRaises(exceptions.BadRequestError, self._collect)
+        self.assertIs(error, raised)
+        self.assertEqual(1, self.conn.post.call_count)
+        self.assertEqual('Off', self.conn.post.call_args.kwargs['data'][
+            'IgnoreCertWarning'])
 
     def test_support_assist_collect_preserves_monitor_location(self):
         response = self.conn.post.return_value

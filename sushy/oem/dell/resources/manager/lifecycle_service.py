@@ -15,11 +15,17 @@
 import logging
 
 from sushy import exceptions
+from sushy.oem.dell.resources.manager import constants as mgr_cons
 from sushy.resources import base
 from sushy.resources import common
 from sushy.taskmonitor import TaskMonitor
 
 LOG = logging.getLogger(__name__)
+
+
+class SupportAssistCollectionActionField(common.ActionField):
+    ignore_cert_warning_values = base.Field(
+        'IgnoreCertWarning@Redfish.AllowableValues', adapter=list)
 
 
 class ActionsField(base.CompositeField):
@@ -29,7 +35,7 @@ class ActionsField(base.CompositeField):
         '#DellLCService.SupportAssistGetEULAStatus')
     support_assist_accept_eula = common.ActionField(
         '#DellLCService.SupportAssistAcceptEULA')
-    support_assist_collection = common.ActionField(
+    support_assist_collection = SupportAssistCollectionActionField(
         '#DellLCService.SupportAssistCollection')
 
 
@@ -119,20 +125,25 @@ class DellLCService(base.ResourceBase):
 
     def support_assist_collect(self, *, data_types, filter_data, share_type,
                                ip_address, share_name, username=None,
-                               password=None, port=None):
+                               password=None, port=None,
+                               verify_certificate=True):
         """Start an offline SupportAssist collection to a network share.
 
         :param data_types: Iterable of SupportAssistDataType enum values.
         :param filter_data: Boolean selecting Dell's PII filtering.
         :param share_type: SupportAssistShareType enum value.
-        :param ip_address: Destination server address.
+        :param ip_address: Destination hostname or IP address.
         :param share_name: Destination share/directory path.
         :param username: Optional share username.
         :param password: Optional share password.
         :param port: Optional destination port (HTTP/HTTPS).
+        :param verify_certificate: Whether to verify the HTTPS destination
+            certificate. Defaults to True; False disables verification.
         :returns: Standard TaskMonitor, reusable with get_task_monitor(),
             without waiting for completion.
         :raises: MissingActionError if collection is not advertised.
+        :raises: InvalidParameterValueError if advertised firmware values
+            do not support the requested HTTPS verification setting.
         :raises: MissingHeaderError if the response has no Location header;
             the collection may nevertheless have been started.
         """
@@ -146,6 +157,16 @@ class DellLCService(base.ResourceBase):
             'ShareName': share_name,
             'Transmit': 'No',
         }
+        if share_type == mgr_cons.SupportAssistShareType.HTTPS:
+            ignore_cert_warning = 'Off' if verify_certificate else 'On'
+            allowed_values = (self._actions.support_assist_collection.
+                              ignore_cert_warning_values)
+            if (allowed_values is not None
+                    and ignore_cert_warning not in allowed_values):
+                raise exceptions.InvalidParameterValueError(
+                    parameter='IgnoreCertWarning', value=ignore_cert_warning,
+                    valid_values=allowed_values)
+            payload['IgnoreCertWarning'] = ignore_cert_warning
         for key, value in (('UserName', username), ('Password', password),
                            ('PortNumber', port)):
             if value is not None:

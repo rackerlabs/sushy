@@ -3,6 +3,12 @@
    "@odata.id": "/redfish/v1/Dell/Managers/iDRAC.Embedded.1/DelliDRACCardService",
    "@odata.type": "#DelliDRACCardService.v1_1_0.DelliDRACCardService",
    "Actions": {
+      "#DelliDRACCardService.ExportSSLCertificate": {
+         "target": "/redfish/v1/Dell/Managers/iDRAC.Embedded.1/DelliDRACCardService/Actions/DelliDRACCardService.ExportSSLCertificate"
+      },
+      "#DelliDRACCardService.ImportSSLCertificate": {
+         "target": "/redfish/v1/Dell/Managers/iDRAC.Embedded.1/DelliDRACCardService/Actions/DelliDRACCardService.ImportSSLCertificate"
+      },
       "#DelliDRACCardService.iDRACReset": {
          "Force@Redfish.AllowableValues": [
             "Graceful",

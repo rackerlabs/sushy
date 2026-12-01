@@ -32,6 +32,10 @@ class ForceActionField(base.CompositeField):
 class ActionsField(base.CompositeField):
     reset_idrac = ForceActionField('#DelliDRACCardService.iDRACReset')
     get_kvm_session = common.ActionField('#DelliDRACCardService.GetKVMSession')
+    export_ssl_certificate = common.ActionField(
+        '#DelliDRACCardService.ExportSSLCertificate')
+    import_ssl_certificate = common.ActionField(
+        '#DelliDRACCardService.ImportSSLCertificate')
 
 
 class DelliDRACCardService(base.ResourceBase):
@@ -67,6 +71,62 @@ class DelliDRACCardService(base.ResourceBase):
 
         return {v for v in mgr_cons.ResetType
                 if v.value in reset_action.allowed_values}
+
+    def _certificate_action(self, field, name):
+        action = getattr(self._actions, field) if self._actions else None
+        if not action or not action.target_uri:
+            raise exceptions.MissingActionError(
+                action=name, resource=self.path)
+        return action.target_uri
+
+    def export_client_trust_certificate(self):
+        """Export the public outbound HTTPS trust certificate or PEM bundle.
+
+        :returns: PEM certificate/bundle, or None if no certificate exists.
+        :raises: MissingActionError if export is not advertised.
+        """
+        target = self._certificate_action(
+            'export_ssl_certificate', 'ExportSSLCertificate')
+        try:
+            response = self._conn.post(
+                target,
+                data={'SSLCertType': 'ClientTrustCertificate'})
+        except exceptions.BadRequestError as exc:
+            extended_info = exc.extended_info
+            if isinstance(extended_info, dict):
+                extended_info = [extended_info]
+            if any(isinstance(item, dict)
+                   and str(item.get('MessageId', '')).rsplit('.', 1)[-1]
+                   == 'LC069' for item in (extended_info or [])):
+                return None
+            raise
+        certificate = response.json().get('CertificateFile')
+        if not isinstance(certificate, str) or not certificate.strip():
+            raise exceptions.MissingAttributeError(
+                attribute='CertificateFile', resource=self.identity)
+        return certificate
+
+    def import_client_trust_certificate(self, certificate):
+        """Install public certificates used for outbound HTTPS transfers.
+
+        This replaces the shared ClientTrustCertificate slot, which may be
+        used by other outbound HTTPS transfers.
+
+        :param certificate: Complete PEM public certificate bundle to install.
+        :raises: MissingActionError if import is not advertised.
+        :raises: InvalidParameterValueError if certificate is not a non-empty
+            string.
+        """
+        if not isinstance(certificate, str) or not certificate.strip():
+            raise exceptions.InvalidParameterValueError(
+                parameter='certificate', value=certificate,
+                valid_values='a non-empty PEM certificate string')
+        target = self._certificate_action(
+            'import_ssl_certificate', 'ImportSSLCertificate')
+        self._conn.post(target, data={
+            'CertificateType': 'ClientTrustCertificate',
+            'SSLCertificateFile': certificate,
+        })
 
     def reset_idrac(self):
         """Reset the iDRAC.
