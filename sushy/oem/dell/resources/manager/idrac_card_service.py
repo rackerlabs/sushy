@@ -17,6 +17,7 @@ import secrets
 
 from sushy import exceptions
 from sushy.oem.dell.resources.manager import constants as mgr_cons
+from sushy.oem.dell import utils
 from sushy.resources import base
 from sushy.resources import common
 
@@ -72,21 +73,17 @@ class DelliDRACCardService(base.ResourceBase):
         return {v for v in mgr_cons.ResetType
                 if v.value in reset_action.allowed_values}
 
-    def _certificate_action(self, field, name):
-        action = getattr(self._actions, field) if self._actions else None
-        if not action or not action.target_uri:
-            raise exceptions.MissingActionError(
-                action=name, resource=self.path)
-        return action.target_uri
-
-    def export_client_trust_certificate(self):
+    def export_client_trust_certificate(self) -> str | None:
         """Export the public outbound HTTPS trust certificate or PEM bundle.
 
         :returns: PEM certificate/bundle, or None if no certificate exists.
         :raises: MissingActionError if export is not advertised.
+        :raises: MissingAttributeError if the response does not contain a
+            certificate, including an empty or non-JSON response body.
         """
-        target = self._certificate_action(
-            'export_ssl_certificate', 'ExportSSLCertificate')
+        target = utils.action_target(
+            self, self._actions, 'export_ssl_certificate',
+            'ExportSSLCertificate')
         try:
             response = self._conn.post(
                 target,
@@ -100,13 +97,18 @@ class DelliDRACCardService(base.ResourceBase):
                    == 'LC069' for item in (extended_info or [])):
                 return None
             raise
-        certificate = response.json().get('CertificateFile')
+        try:
+            body = response.json() if response.content else {}
+        except ValueError:
+            body = {}
+        certificate = (body.get('CertificateFile')
+                       if isinstance(body, dict) else None)
         if not isinstance(certificate, str) or not certificate.strip():
             raise exceptions.MissingAttributeError(
-                attribute='CertificateFile', resource=self.identity)
+                attribute='CertificateFile', resource=self.path)
         return certificate
 
-    def import_client_trust_certificate(self, certificate):
+    def import_client_trust_certificate(self, certificate: str) -> None:
         """Install public certificates used for outbound HTTPS transfers.
 
         This replaces the shared ClientTrustCertificate slot, which may be
@@ -121,8 +123,9 @@ class DelliDRACCardService(base.ResourceBase):
             raise exceptions.InvalidParameterValueError(
                 parameter='certificate', value=certificate,
                 valid_values='a non-empty PEM certificate string')
-        target = self._certificate_action(
-            'import_ssl_certificate', 'ImportSSLCertificate')
+        target = utils.action_target(
+            self, self._actions, 'import_ssl_certificate',
+            'ImportSSLCertificate')
         self._conn.post(target, data={
             'CertificateType': 'ClientTrustCertificate',
             'SSLCertificateFile': certificate,

@@ -270,6 +270,55 @@ class DellLCServiceTestCase(BaseTestCase):
         self.assertEqual('Off', self.conn.post.call_args.kwargs['data'][
             'IgnoreCertWarning'])
 
+    def test_support_assist_collect_verify_certificate_requires_bool(self):
+        for value in (None, 0, 1, '', 'false'):
+            with self.subTest(verify_certificate=value):
+                self.assertRaises(exceptions.InvalidParameterValueError,
+                                  self._collect, verify_certificate=value)
+        self.conn.post.assert_not_called()
+
+    def test_support_assist_missing_actions(self):
+        self.lifecycle_service.json.pop('Actions')
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        for call in (self._collect,
+                     self.lifecycle_service.support_assist_get_eula_status,
+                     self.lifecycle_service.support_assist_accept_eula):
+            with self.subTest(call=call):
+                self.assertRaises(exceptions.MissingActionError, call)
+        self.conn.post.assert_not_called()
+
+    def test_support_assist_collect_allowable_values_string(self):
+        response = self.conn.post.return_value
+        response.headers = {
+            'Location': '/redfish/v1/TaskService/TaskMonitors/JID_123'}
+        response.json.return_value = {}
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        action['IgnoreCertWarning@Redfish.AllowableValues'] = 'Off'
+        self.lifecycle_service._parse_attributes(self.lifecycle_service.json)
+        self.assertEqual(['Off'], self.lifecycle_service._actions.
+                         support_assist_collection.ignore_cert_warning_values)
+        self._collect()
+        self.assertEqual('Off', self.conn.post.call_args.kwargs['data'][
+            'IgnoreCertWarning'])
+        self.conn.post.reset_mock()
+        self.assertRaises(exceptions.InvalidParameterValueError,
+                          self._collect, verify_certificate=False)
+        self.conn.post.assert_not_called()
+
+    def test_support_assist_collect_allowable_values_malformed(self):
+        action = self.lifecycle_service.json['Actions'][
+            '#DellLCService.SupportAssistCollection']
+        for value in (True, 3, {'Off': 1}, ['Off', 1]):
+            with self.subTest(value=value):
+                action['IgnoreCertWarning@Redfish.AllowableValues'] = value
+                # Must not fail to load the whole resource.
+                self.lifecycle_service._parse_attributes(
+                    self.lifecycle_service.json)
+                self.assertIsNone(
+                    self.lifecycle_service._actions.
+                    support_assist_collection.ignore_cert_warning_values)
+
     def test_support_assist_collect_preserves_monitor_location(self):
         response = self.conn.post.return_value
         response.status_code = 202
