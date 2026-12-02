@@ -393,3 +393,58 @@ are sent as share credentials and destination port. HTTP/HTTPS support custom
 ports on firmware that advertises that parameter. The method requests direct
 export to the share with ``Transmit=No`` and does not download the bundle.
 EULA acceptance and OS-to-BMC settings are never changed implicitly.
+
+To collect over HTTPS, use ``dell_constants.SupportAssistShareType.HTTPS``.
+Supply the destination hostname or IP address as ``ip_address`` and the
+directory path as ``share_name``. For example:
+
+* ``https://diagnostics.example.com/supportassist/`` uses
+  ``ip_address='diagnostics.example.com'`` and ``share_name='supportassist'``.
+* ``https://192.0.2.10/supportassist/`` uses ``ip_address='192.0.2.10'`` and
+  ``share_name='supportassist'``.
+
+Use ``port`` for a custom destination port. By default, sushy asks iDRAC to
+verify the destination certificate for HTTPS uploads by sending
+``IgnoreCertWarning=Off``. iDRAC itself does not verify the destination when
+this parameter is omitted, so other tools that omit it skip verification.
+Use a trusted certificate matching the destination hostname or containing the
+IP address as an IP subject alternative name. Collection uses iDRAC's existing
+outbound HTTPS trust configuration without importing, renewing or replacing
+any certificate. An untrusted destination causes the collection or upload to
+fail. Pass ``verify_certificate=False`` to explicitly disable HTTPS
+destination verification, for example in a lab; this sends
+``IgnoreCertWarning=On``. ``verify_certificate`` must be a ``bool``; other
+values such as ``None`` are rejected with ``InvalidParameterValueError``
+rather than treated as false. If advertised allowable values exclude the requested
+setting, the call fails before collection starts. If firmware omits allowable
+values, the requested setting is sent and any firmware rejection is propagated;
+collection is never automatically retried with verification disabled.
+
+Provision the destination's root CA from an authenticated CA distribution
+source, with the destination serving the required intermediate certificates.
+CA trust supports leaf renewal under the same trusted CA without reimporting
+the destination certificate. Retain all existing trust entries when adding a CA.
+
+Use ``idrac_card_service`` to manage iDRAC's public outbound HTTPS trust
+certificate explicitly; collection does not call these methods:
+
+.. code-block:: python
+
+    card = dell.idrac_card_service
+    current_bundle = card.export_client_trust_certificate()
+    # Prepare the bundle with existing entries plus the required public CA.
+    with open('complete-outbound-ca-trust.pem') as certificate_file:
+        card.import_client_trust_certificate(certificate_file.read())
+
+``export_client_trust_certificate()`` returns a PEM certificate or bundle, or ``None``
+when the certificate slot is empty. ``import_client_trust_certificate()``
+replaces the shared ``ClientTrustCertificate`` slot used by iDRAC's outbound
+HTTPS transfers. Both methods require the corresponding action to be
+advertised by iDRAC; otherwise they raise ``MissingActionError``.
+
+A bundle is a concatenation of PEM public certificates. Import does not append
+or merge: retain all existing entries in the new bundle, then export again to
+verify that the firmware retained every expected entry.
+Bundle support depends on iDRAC firmware. These methods do not modify other
+certificate types, private keys, or ``OpenIDConnectServer.N.HttpsCertificate``.
+OIDC provider trust is configured independently.

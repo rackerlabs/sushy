@@ -12,14 +12,39 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
+from collections.abc import Iterable
 import logging
+from typing import Any
 
 from sushy import exceptions
+from sushy.oem.dell.resources.manager import constants as mgr_cons
+from sushy.oem.dell import utils
 from sushy.resources import base
 from sushy.resources import common
 from sushy.taskmonitor import TaskMonitor
 
 LOG = logging.getLogger(__name__)
+
+
+def _allowable_values(value: Any) -> list[str] | None:
+    """Normalize a ``@Redfish.AllowableValues`` annotation.
+
+    Firmware is expected to advertise a list of strings, but a single
+    string is accepted as a one-element list. Any other shape is treated
+    as not advertised rather than failing to load the whole resource.
+    """
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    LOG.warning('Ignoring malformed AllowableValues annotation: %r', value)
+    return None
+
+
+class SupportAssistCollectionActionField(common.ActionField):
+    ignore_cert_warning_values = base.Field(
+        'IgnoreCertWarning@Redfish.AllowableValues',
+        adapter=_allowable_values)
 
 
 class ActionsField(base.CompositeField):
@@ -29,7 +54,7 @@ class ActionsField(base.CompositeField):
         '#DellLCService.SupportAssistGetEULAStatus')
     support_assist_accept_eula = common.ActionField(
         '#DellLCService.SupportAssistAcceptEULA')
-    support_assist_collection = common.ActionField(
+    support_assist_collection = SupportAssistCollectionActionField(
         '#DellLCService.SupportAssistCollection')
 
 
@@ -86,13 +111,6 @@ class DellLCService(base.ResourceBase):
         LOG.debug('Checking to see if the real-time operations are ready...')
         return self._is_remote_service_api_status_ready('RTStatus')
 
-    def _support_assist_action(self, field, name):
-        action = getattr(self._actions, field)
-        if not action or not action.target_uri:
-            raise exceptions.MissingActionError(
-                action=name, resource=self.path)
-        return action.target_uri
-
     def _support_assist_eula_response(self, target):
         response = self._conn.post(target, data={})
         try:
@@ -107,38 +125,59 @@ class DellLCService(base.ResourceBase):
         Dell identifies accepted/not accepted EULAs with message codes
         SRV074/SRV104 respectively, rather than a boolean property.
         """
-        target = self._support_assist_action(
-            'support_assist_get_eula_status', 'SupportAssistGetEULAStatus')
+        target = utils.action_target(
+            self, self._actions, 'support_assist_get_eula_status',
+            'SupportAssistGetEULAStatus')
         return self._support_assist_eula_response(target)
 
     def support_assist_accept_eula(self):
         """Explicitly accept the EULA and return Dell's confirmation."""
-        target = self._support_assist_action(
-            'support_assist_accept_eula', 'SupportAssistAcceptEULA')
+        target = utils.action_target(
+            self, self._actions, 'support_assist_accept_eula',
+            'SupportAssistAcceptEULA')
         return self._support_assist_eula_response(target)
 
-    def support_assist_collect(self, *, data_types, filter_data, share_type,
-                               ip_address, share_name, username=None,
-                               password=None, port=None):
+    def support_assist_collect(
+            self, *,
+            data_types: Iterable[mgr_cons.SupportAssistDataType],
+            filter_data: bool,
+            share_type: mgr_cons.SupportAssistShareType,
+            ip_address: str,
+            share_name: str,
+            username: str | None = None,
+            password: str | None = None,
+            port: int | None = None,
+            verify_certificate: bool = True) -> TaskMonitor:
         """Start an offline SupportAssist collection to a network share.
 
         :param data_types: Iterable of SupportAssistDataType enum values.
         :param filter_data: Boolean selecting Dell's PII filtering.
         :param share_type: SupportAssistShareType enum value.
-        :param ip_address: Destination server address.
+        :param ip_address: Destination hostname or IP address.
         :param share_name: Destination share/directory path.
         :param username: Optional share username.
         :param password: Optional share password.
         :param port: Optional destination port (HTTP/HTTPS).
+        :param verify_certificate: Whether to verify the HTTPS destination
+            certificate. Must be a bool. Defaults to True; only an explicit
+            False disables verification.
         :returns: Standard TaskMonitor, reusable with get_task_monitor(),
             without waiting for completion.
         :raises: MissingActionError if collection is not advertised.
+        :raises: InvalidParameterValueError if verify_certificate is not a
+            bool, or if advertised firmware values do not support the
+            requested HTTPS verification setting.
         :raises: MissingHeaderError if the response has no Location header;
             the collection may nevertheless have been started.
         """
-        target = self._support_assist_action(
-            'support_assist_collection', 'SupportAssistCollection')
-        payload = {
+        if not isinstance(verify_certificate, bool):
+            raise exceptions.InvalidParameterValueError(
+                parameter='verify_certificate', value=verify_certificate,
+                valid_values=[True, False])
+        target = utils.action_target(
+            self, self._actions, 'support_assist_collection',
+            'SupportAssistCollection')
+        payload: dict[str, Any] = {
             'DataSelectorArrayIn': [item.value for item in data_types],
             'Filter': 'Yes' if filter_data else 'No',
             'ShareType': share_type.value,
@@ -146,6 +185,19 @@ class DellLCService(base.ResourceBase):
             'ShareName': share_name,
             'Transmit': 'No',
         }
+        if share_type == mgr_cons.SupportAssistShareType.HTTPS:
+            ignore_cert_warning = 'Off' if verify_certificate else 'On'
+            # Fields are declared as class-level Field objects, so the
+            # parsed value is not visible to the type checker.
+            action: Any = self._actions.support_assist_collection
+            allowed_values: list[str] | None = (
+                action.ignore_cert_warning_values)
+            if (allowed_values is not None
+                    and ignore_cert_warning not in allowed_values):
+                raise exceptions.InvalidParameterValueError(
+                    parameter='IgnoreCertWarning', value=ignore_cert_warning,
+                    valid_values=allowed_values)
+            payload['IgnoreCertWarning'] = ignore_cert_warning
         for key, value in (('UserName', username), ('Password', password),
                            ('PortNumber', port)):
             if value is not None:
