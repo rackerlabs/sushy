@@ -403,15 +403,19 @@ directory path as ``share_name``. For example:
 * ``https://192.0.2.10/supportassist/`` uses ``ip_address='192.0.2.10'`` and
   ``share_name='supportassist'``.
 
-Use ``port`` for a custom destination port. By default, iDRAC verifies the
-destination certificate for HTTPS uploads. Use a trusted certificate matching the
-destination hostname or containing the IP address as an IP subject
-alternative name. Collection uses iDRAC's existing outbound HTTPS trust
-configuration without importing, renewing or replacing any certificate.
-An untrusted destination causes the collection or upload to fail.
-Pass ``verify_certificate=False`` to explicitly disable HTTPS destination
-verification, for example in a lab. This sends ``IgnoreCertWarning=On``;
-the default sends ``Off``. If advertised allowable values exclude the requested
+Use ``port`` for a custom destination port. By default, sushy asks iDRAC to
+verify the destination certificate for HTTPS uploads by sending
+``IgnoreCertWarning=Off``. iDRAC itself does not verify the destination when
+this parameter is omitted, so other tools that omit it skip verification.
+Use a trusted certificate matching the destination hostname or containing the
+IP address as an IP subject alternative name. Collection uses iDRAC's existing
+outbound HTTPS trust configuration without importing, renewing or replacing
+any certificate. An untrusted destination causes the collection or upload to
+fail. Pass ``verify_certificate=False`` to explicitly disable HTTPS
+destination verification, for example in a lab; this sends
+``IgnoreCertWarning=On``. ``verify_certificate`` must be a ``bool``; other
+values such as ``None`` are rejected with ``InvalidParameterValueError``
+rather than treated as false. If advertised allowable values exclude the requested
 setting, the call fails before collection starts. If firmware omits allowable
 values, the requested setting is sent and any firmware rejection is propagated;
 collection is never automatically retried with verification disabled.

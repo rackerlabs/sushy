@@ -5,7 +5,8 @@ features:
     outbound HTTPS ``ClientTrustCertificate``. A missing certificate is
     distinguished from other export failures using Dell message ``LC069``.
     ``support_assist_collect`` accepts ``verify_certificate=False`` to
-    explicitly disable HTTPS destination certificate verification.
+    explicitly disable HTTPS destination certificate verification. Values
+    other than ``True`` or ``False`` raise ``InvalidParameterValueError``.
 upgrade:
   - |
     HTTPS SupportAssist collections explicitly enable certificate verification

@@ -116,6 +116,23 @@ class DelliDRACCardServiceTestCase(BaseTestCase):
                           self.idrac_card_service.
                           export_client_trust_certificate)
 
+    def test_export_unusable_response_body_fails(self):
+        response = self.conn.post.return_value
+        cases = {
+            'empty': dict(content=b''),
+            'non-json': dict(content=b'<html>',
+                             json=mock.Mock(side_effect=ValueError('bad'))),
+            'non-dict': dict(content=b'[]',
+                             json=mock.Mock(return_value=['pem'])),
+        }
+        for name, attrs in cases.items():
+            with self.subTest(case=name):
+                response.configure_mock(**attrs)
+                exc = self.assertRaises(
+                    exceptions.MissingAttributeError,
+                    self.idrac_card_service.export_client_trust_certificate)
+                self.assertIn(self.idrac_card_service.path, str(exc))
+
     def test_import_client_trust_certificate(self):
         self.idrac_card_service.import_client_trust_certificate('public-pem')
         self.conn.post.assert_called_once_with(

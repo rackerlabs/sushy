@@ -12,10 +12,34 @@
 
 import logging
 import time
+from typing import Any
 
 import sushy
+from sushy import exceptions
+from sushy.resources import base
 
 LOG = logging.getLogger(__name__)
+
+
+def action_target(resource: base.ResourceBase,
+                  actions: base.CompositeField | None,
+                  field: str, name: str) -> str:
+    """Return the target URI of an advertised OEM action.
+
+    :param resource: Resource the action belongs to, used in errors.
+    :param actions: The resource's parsed ``Actions`` field, or None when
+        the resource advertises no actions at all.
+    :param field: Attribute name of the action on ``actions``.
+    :param name: Redfish action name, used in errors.
+    :returns: The action's target URI.
+    :raises: MissingActionError if the action or its target is missing.
+    """
+    action: Any = getattr(actions, field, None) if actions else None
+    target_uri = action.target_uri if action else None
+    if not target_uri:
+        raise exceptions.MissingActionError(action=name,
+                                            resource=resource.path)
+    return target_uri
 
 
 def reboot_system(system):
