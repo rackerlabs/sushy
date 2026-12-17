@@ -22,6 +22,7 @@ import sushy
 from sushy import exceptions
 from sushy.resources.chassis import chassis
 from sushy.resources import constants as res_cons
+from sushy.resources.logservice import logservice
 from sushy.resources.manager import manager
 from sushy.resources.manager import virtual_media
 from sushy.resources.oem import fake
@@ -901,6 +902,26 @@ class SystemTestCase(base.TestCase):
         self.assertIsInstance(self.sys_inst.secure_boot,
                               secure_boot.SecureBoot)
         self.assertEqual('UEFI Secure Boot', self.sys_inst.secure_boot.name)
+
+    def test_log_services(self):
+        self.conn.get.return_value.json.reset_mock()
+        with open('sushy/tests/unit/json_samples/'
+                  'logservice_collection.json') as f:
+            self.conn.get.return_value.json.return_value = json.load(f)
+
+        actual = self.sys_inst.log_services
+
+        self.assertIsInstance(actual, logservice.LogServiceCollection)
+        self.assertEqual('/redfish/v1/Systems/437XR1138R2/LogServices',
+                         actual.path)
+        # Cached until the system is refreshed
+        self.assertIs(actual, self.sys_inst.log_services)
+
+    def test_log_services_missing_attr(self):
+        self.sys_inst.json.pop('LogServices')
+        with self.assertRaisesRegex(
+                exceptions.MissingAttributeError, 'attribute LogServices'):
+            self.sys_inst.log_services
 
     def test_simple_storage_for_missing_attr(self):
         self.sys_inst.json.pop('SimpleStorage')

@@ -250,6 +250,42 @@ Creating and using a sushy manager object
   virtmedia_inst.eject_media()
 
 
+  # Using Log Services
+
+  # Instantiate a LogServiceCollection object. Systems expose the same
+  # ``log_services`` property when the service links one.
+  log_col = mgr_inst.log_services
+
+  # Print the ID of the log services available in the collection
+  print(log_col.members_identities)
+
+  # Instantiate a LogService object and print some of its properties
+  log_inst = log_col.get_member(log_col.members_identities[0])
+  print(log_inst.identity,
+        log_inst.log_entry_type,
+        log_inst.max_number_of_records)
+
+  # Iterate over entries, following the next link across pages.
+  # ``limit`` stops after that many entries.
+  for entry in log_inst.entries.get_entries(limit=100):
+      print(entry.created, entry.severity, entry.message_id, entry.message)
+
+  # Pass an OData $filter expression. Supported expressions depend on
+  # the service.
+  critical = list(log_inst.entries.get_entries(
+      filter_query="Severity eq 'Critical'"))
+
+  # Read a single page. ``next_link`` is None on the last page and
+  # ``total`` is the reported number of matching entries.
+  page = log_inst.entries.get_entries_page(skip=50)
+  print(len(page.entries), page.next_link, page.total)
+
+Log entries are built from the entries returned inline on each page, so a
+page costs one request. ``get_entries`` does not send ``$top`` because BMCs
+interpret it differently: Dell iDRAC 9 caps the total number of entries
+returned, while iDRAC 10 uses it as the page size.
+
+
 -----------------------------------------------
 Creating and using a sushy client with Sessions
 -----------------------------------------------

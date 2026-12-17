@@ -18,6 +18,7 @@ import sushy
 from sushy import exceptions
 from sushy.resources.chassis import chassis
 from sushy.resources import constants as res_cons
+from sushy.resources.logservice import logservice
 from sushy.resources.manager import manager
 from sushy.resources.manager import virtual_media
 from sushy.resources.system import system
@@ -280,6 +281,25 @@ class ManagerTestCase(base.TestCase):
         self.assertIsInstance(self.manager.virtual_media,
                               virtual_media.VirtualMediaCollection)
         self.assertFalse(vrt_media._is_stale)
+
+    def test_log_services(self):
+        self.conn.get.return_value.json.reset_mock()
+        with open('sushy/tests/unit/json_samples/'
+                  'logservice_collection.json') as f:
+            self.conn.get.return_value.json.return_value = json.load(f)
+
+        actual = self.manager.log_services
+
+        self.assertIsInstance(actual, logservice.LogServiceCollection)
+        self.assertEqual('/redfish/v1/Managers/BMC/LogServices', actual.path)
+        # Cached until the manager is refreshed
+        self.assertIs(actual, self.manager.log_services)
+
+    def test_log_services_missing_attr(self):
+        self.manager.json.pop('LogServices')
+        with self.assertRaisesRegex(
+                exceptions.MissingAttributeError, 'attribute LogServices'):
+            self.manager.log_services
 
     def test_systems(self):
         # | GIVEN |

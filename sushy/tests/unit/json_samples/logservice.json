@@ -1,0 +1,20 @@
+{
+    "@odata.type": "#LogService.v1_9_0.LogService",
+    "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog",
+    "Id": "Lclog",
+    "Name": "LifeCycle Controller Log Service",
+    "Description": "LifeCycle Controller Log Service",
+    "DateTime": "2026-11-30T16:15:23+00:00",
+    "DateTimeLocalOffset": "+00:00",
+    "Entries": {
+        "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries"
+    },
+    "LogEntryType": "OEM",
+    "MaxNumberOfRecords": 500000,
+    "OverWritePolicy": "WrapsWhenFull",
+    "ServiceEnabled": true,
+    "Status": {
+        "State": "Enabled",
+        "Health": "OK"
+    }
+}

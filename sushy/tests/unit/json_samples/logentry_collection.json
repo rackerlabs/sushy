@@ -1,0 +1,67 @@
+{
+    "@odata.type": "#LogEntryCollection.LogEntryCollection",
+    "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries",
+    "Name": "Log Entry Collection",
+    "Description": "LC Logs for this manager",
+    "Members": [
+        {
+            "@odata.type": "#LogEntry.v1_21_0.LogEntry",
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries/361",
+            "Id": "361",
+            "Name": "Log Entry 361",
+            "Description": "Log Entry 361",
+            "Created": "2026-11-30T16:15:02+00:00",
+            "EntryType": "Oem",
+            "Links": {
+                "OriginOfCondition": {
+                    "@odata.id": "/redfish/v1/Managers/BMC"
+                }
+            },
+            "Message": "Successfully logged in using root, from 192.0.2.10 and REDFISH.",
+            "MessageArgs": [
+                "root",
+                "192.0.2.10",
+                "REDFISH"
+            ],
+            "MessageArgs@odata.count": 3,
+            "MessageId": "IDRAC.2.19.USR0030",
+            "Oem": {
+                "Dell": {
+                    "@odata.type": "#DellLogEntry.v1_2_0.DellLogEntry",
+                    "AgentID": "RACLOG",
+                    "BitMask": "0",
+                    "Category": "Audit",
+                    "Comment": null,
+                    "LastUpdatedByUser": null
+                }
+            },
+            "OemRecordFormat": "Dell",
+            "Severity": "OK"
+        },
+        {
+            "@odata.type": "#LogEntry.v1_21_0.LogEntry",
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries/360",
+            "Id": "360",
+            "Name": "Log Entry 360",
+            "Description": "Log Entry 360",
+            "Created": "2026-11-29T10:01:44+00:00",
+            "EntryType": "Oem",
+            "Message": "The power input for power supply 2 is lost.",
+            "MessageArgs": [
+                "2"
+            ],
+            "MessageArgs@odata.count": 1,
+            "MessageId": "IDRAC.2.19.PSU0003",
+            "Oem": {
+                "Dell": {
+                    "@odata.type": "#DellLogEntry.v1_2_0.DellLogEntry",
+                    "Category": "System"
+                }
+            },
+            "OemRecordFormat": "Dell",
+            "Severity": "Critical"
+        }
+    ],
+    "Members@odata.count": 4,
+    "Members@odata.nextLink": "/redfish/v1/Managers/BMC/LogServices/Lclog/Entries?$skip=2&$top=2"
+}

@@ -26,6 +26,7 @@ from sushy.resources import base
 from sushy.resources.chassis import chassis
 from sushy.resources import common
 from sushy.resources import constants as res_cons
+from sushy.resources.logservice import logservice
 from sushy.resources.manager import manager
 from sushy.resources.manager import virtual_media
 from sushy.resources import settings
@@ -740,6 +741,24 @@ class System(base.ResourceBase):
                                 redfish_version=self.redfish_version,
                                 registries=self.registries, root=self.root)
                 for path in paths]
+
+    @property
+    @utils.cache_it
+    def log_services(self):
+        """Property to reference `LogServiceCollection` instance
+
+        It is set once when the first time it is queried. On refresh,
+        this property is marked as stale (greedy-refresh not done).
+        Here the actual refresh of the sub-resource happens, if stale.
+
+        :raises: MissingAttributeError if 'LogServices/@odata.id' field
+            is missing.
+        :returns: `LogServiceCollection` instance
+        """
+        return logservice.LogServiceCollection(
+            self._conn, utils.get_sub_resource_path_by(self, 'LogServices'),
+            redfish_version=self.redfish_version, registries=self.registries,
+            root=self.root)
 
     @property
     @utils.cache_it

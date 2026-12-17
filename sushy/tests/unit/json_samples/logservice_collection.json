@@ -1,0 +1,18 @@
+{
+    "@odata.type": "#LogServiceCollection.LogServiceCollection",
+    "@odata.id": "/redfish/v1/Managers/BMC/LogServices",
+    "Name": "Log Service Collection",
+    "Description": "Collection of Log Services for this Manager",
+    "Members": [
+        {
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Sel"
+        },
+        {
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/Lclog"
+        },
+        {
+            "@odata.id": "/redfish/v1/Managers/BMC/LogServices/FaultList"
+        }
+    ],
+    "Members@odata.count": 3
+}
